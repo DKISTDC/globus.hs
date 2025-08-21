@@ -13,6 +13,7 @@ module Effectful.Globus
   , TaskFilters (..)
   , TaskList (..)
   , module Network.Globus.Types
+  , module Network.Globus.Scope
   , requireScopeToken
   ) where
 
@@ -23,6 +24,7 @@ import Effectful
 import Effectful.Dispatch.Dynamic
 import Effectful.Error.Static
 import Network.Globus.Auth
+import Network.Globus.Scope (Id, Id' (..), Scope (..), ScopeIdentity (..))
 import Network.Globus.Transfer
 import Network.Globus.Types hiding (appendQuery, param)
 import Network.HTTP.Client (Manager)
@@ -58,8 +60,8 @@ runGlobus g mgr = interpret $ \_ -> \case
     runGlobusIO $ fetchAccessTokens mgr g.clientId g.clientSecret red exc
   GetUserInfo ti -> do
     runGlobusIO $ fetchUserInfo mgr ti
-  AuthUrl red scopes state -> do
-    pure $ authorizationUrl g.clientId red scopes state
+  AuthUrl red scps state -> do
+    pure $ authorizationUrl g.clientId red scps state
   GetSubmissionId access -> do
     runGlobusIO $ fetchSubmissionId mgr access
   Transfer access request -> do

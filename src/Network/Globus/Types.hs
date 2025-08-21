@@ -5,15 +5,15 @@ import Data.Aeson
 import Data.Aeson.Types (Parser)
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Lazy (ByteString)
-import Data.Char (toLower)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Proxy (Proxy (..))
 import Data.String (IsString (..))
 import Data.Tagged
-import Data.Text (Text, pack, splitOn, unpack)
+import Data.Text (Text, pack)
 import Data.Text.Encoding (encodeUtf8)
 import GHC.Generics (Generic, Rep)
 import GHC.TypeLits
+import Network.Globus.Scope (Scope, Scopes)
 import Network.HTTP.Client (Request)
 import Network.HTTP.Types (Status, urlEncode)
 import Network.URI
@@ -41,7 +41,7 @@ appendQuery k mv = \case
  where
   keyValue =
     BC.unpack $
-      (urlEncode True $ encodeUtf8 k)
+      urlEncode True (encodeUtf8 k)
         <> "="
         <> maybe "" (urlEncode True . encodeUtf8) mv
 
@@ -79,7 +79,6 @@ data GlobusError
 
 
 type Token a = Tagged a Text
-type Id a = Tagged a Text
 type Uri a = Tagged a URI
 
 
@@ -88,12 +87,6 @@ data Token'
   | ClientSecret
   | Exchange
   | Access
-
-
-data Id'
-  = Submission
-  | Request
-  | Collection
 
 
 dataLabelsToJSON :: (Generic a, GToJSON' Value Zero (Rep a)) => a -> Value
@@ -133,7 +126,6 @@ data Endpoint
   | Authorization
   | Tokens
   | App
-
 
 -- -- | Simple URI Type, since all the others are obnoxious
 -- data Uri (a :: Endpoint) = Uri
@@ -189,50 +181,3 @@ data Endpoint
 --   toText (p, Just v) = p <> "=" <> value v
 --
 --   value = decodeUtf8 . urlEncode True . encodeUtf8
-
-data Scope
-  = -- TODO: figure out all scopes and hard-code
-    TransferAll
-  | Identity ScopeIdentity
-  deriving (Show, Eq)
-
-
-data ScopeIdentity
-  = OpenId
-  | Email
-  | Profile
-  deriving (Show, Eq)
-
-
-scopeText :: Scope -> Text
-scopeText TransferAll = "urn:globus:auth:scope:transfer.api.globus.org:all"
-scopeText (Identity i) = pack $ toLower <$> show i
-
-
-scope :: Text -> Maybe Scope
-scope "urn:globus:auth:scope:transfer.api.globus.org:all" = Just TransferAll
-scope "email" = Just $ Identity Email
-scope "profile" = Just $ Identity Profile
-scope "openid" = Just $ Identity OpenId
-scope _ = Nothing
-
-
-instance FromJSON Scope where
-  parseJSON = withText "Scope" $ \t -> do
-    maybe (fail $ "Invalid scope:" <> unpack t) pure $ scope t
-
-
-newtype Scopes = Scopes (NonEmpty Scope)
-  deriving newtype (Show, Eq)
-
-
-instance FromJSON Scopes where
-  parseJSON = withText "Scopes" $ \t -> do
-    ts <- parseSplitSpace t
-    ss <- mapM (parseJSON . String) ts
-    pure $ Scopes ss
-   where
-    parseSplitSpace t = do
-      case splitOn " " t of
-        (s : ss) -> pure $ s :| ss
-        _ -> fail $ "Scopes split on spaces " <> unpack t

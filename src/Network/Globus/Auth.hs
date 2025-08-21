@@ -16,6 +16,7 @@ import Data.Text.Encoding (encodeUtf8)
 import Effectful (MonadIO)
 import GHC.Generics (Generic)
 import Network.Globus.Request as Request
+import Network.Globus.Scope hiding (Parser)
 import Network.Globus.Types
 import Network.HTTP.Client (Manager, applyBasicAuth)
 import Network.HTTP.Types (Header, methodPost)
@@ -24,12 +25,12 @@ import Network.URI.Static (uri)
 
 -- | The end user must visit this url
 authorizationUrl :: Token ClientId -> Uri Redirect -> NonEmpty Scope -> State -> Uri Authorization
-authorizationUrl (Tagged cid) red scopes (State st) =
+authorizationUrl (Tagged cid) red scs (State st) =
   -- TODO: does the auth url need the security token?
   authEndpoint /: "authorize"
     & param "client_id" cid
     & param "response_type" "code"
-    & param "scope" (Text.intercalate " " (scopeText <$> NE.toList scopes))
+    & param "scope" (Text.intercalate " " (scopeText <$> NE.toList scs))
     & param "state" st
     & redirectUri red
 
@@ -41,7 +42,7 @@ fetchAccessTokens mgr (Tagged cid) (Tagged sec) red (Tagged code) = do
   pure toks
  where
   tokenEndpoint :: Uri Tokens
-  tokenEndpoint = Tagged $ [uri|https://auth.globus.org/v2/oauth2/token|]
+  tokenEndpoint = Tagged [uri|https://auth.globus.org/v2/oauth2/token|]
 
   tokenUri :: Uri Tokens
   tokenUri =
@@ -83,7 +84,7 @@ fetchUserInfo mgr to = do
 
 
 authEndpoint :: Uri Authorization
-authEndpoint = Tagged $ [uri|https://auth.globus.org/v2/oauth2|]
+authEndpoint = Tagged [uri|https://auth.globus.org/v2/oauth2|]
 
 
 identityAuth :: Token OpenId -> Header

@@ -23,6 +23,7 @@ library
       Network.Globus
       Network.Globus.Auth
       Network.Globus.Request
+      Network.Globus.Scope
       Network.Globus.Transfer
       Network.Globus.Types
   other-modules:
@@ -55,6 +56,7 @@ library
     , http-client ==0.7.*
     , http-client-tls ==0.3.*
     , http-types ==0.12.*
+    , megaparsec
     , network-uri ==2.6.*
     , tagged ==0.8.*
     , text ==2.*

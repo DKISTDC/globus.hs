@@ -13,6 +13,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding (encodeUtf8)
 import GHC.Generics (Generic)
 import Network.Globus.Request as Request
+import Network.Globus.Scope
 import Network.Globus.Types
 import Network.HTTP.Client as Http
 import Network.HTTP.Types (Header)
@@ -36,7 +37,7 @@ transferAuth (Tagged access) = ("Authorization", "Bearer " <> encodeUtf8 access)
 
 
 transferEndpoint :: Uri a
-transferEndpoint = Tagged $ [uri|https://transfer.api.globus.org/v0.10|]
+transferEndpoint = Tagged [uri|https://transfer.api.globus.org/v0.10|]
 
 
 sendTransfer :: (MonadIO m, MonadThrow m, MonadCatch m) => Manager -> Token Access -> TransferRequest -> m TransferResponse
@@ -94,10 +95,11 @@ taskPercentComplete t
 -- Submission Ids
 -- -----------------------------------------
 
-data IdResponse = IdResponse
+newtype IdResponse = IdResponse
   { value :: Text
   }
-  deriving (Generic, FromJSON, Show)
+  deriving (Generic, Show)
+  deriving newtype (FromJSON)
 
 
 -- -----------------------------------------
