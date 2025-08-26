@@ -72,10 +72,19 @@ data TokenItem = TokenItem
 data GlobusError
   = InvalidURI String URI
   | Unauthorized Request ByteString
+  | Forbidden Request ErrorDetails ByteString
   | ResponseBadStatus Request Status ByteString
   | ResponseBadJSON Request String ByteString
   | MissingScope Scope (NonEmpty TokenItem)
   deriving (Show, Exception)
+
+
+data ErrorDetails = ErrorDetails
+  { message :: Text
+  , code :: Text
+  , required_scopes :: [Scope]
+  }
+  deriving (Show, Generic, FromJSON)
 
 
 type Token a = Tagged a Text

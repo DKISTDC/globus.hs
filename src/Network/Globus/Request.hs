@@ -4,6 +4,7 @@ import Control.Monad (unless, when)
 import Control.Monad.Catch (MonadCatch, MonadThrow, SomeException, catch, throwM)
 import Control.Monad.IO.Class (MonadIO, liftIO)
 import Data.Aeson (FromJSON (..), ToJSON (..), eitherDecode, encode)
+import Data.ByteString.Lazy (ByteString)
 import Data.Tagged
 import Data.Text.Encoding (encodeUtf8)
 import Network.Globus.Types
@@ -31,16 +32,27 @@ post u hs b = request methodPost u hs (RequestBodyLBS $ encode b)
 sendJSON :: (MonadIO m, FromJSON a, MonadThrow m) => Manager -> Request -> m a
 sendJSON mgr req = do
   res <- liftIO $ Http.httpLbs req mgr
+  let body = responseBody res
+  let status = responseStatus res
 
-  when (responseStatus res == unauthorized401) $ do
-    throwM $ Unauthorized req (responseBody res)
+  when (status == unauthorized401) $ do
+    throwM $ Unauthorized req body
 
-  unless (responseStatus res == status200) $ do
-    throwM $ ResponseBadStatus req (responseStatus res) (responseBody res)
+  when (status == forbidden403) $ do
+    throwM $ Forbidden req (errorDetails body) body
 
-  case eitherDecode (responseBody res) of
-    Left e -> throwM $ ResponseBadJSON req (show e) (responseBody res)
+  unless (status == status200) $ do
+    throwM $ ResponseBadStatus req status body
+
+  case eitherDecode body of
+    Left e -> throwM $ ResponseBadJSON req (show e) body
     Right a -> pure a
+ where
+  errorDetails :: ByteString -> ErrorDetails
+  errorDetails body =
+    case eitherDecode body of
+      Left _ -> ErrorDetails mempty mempty mempty
+      Right ed -> ed
 
 
 oAuth2Bearer :: Token a -> Header

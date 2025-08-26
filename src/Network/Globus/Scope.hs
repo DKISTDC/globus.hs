@@ -47,11 +47,22 @@ scopeText = \case
   Identity i -> toLower $ pack $ show i
 
 
+instance FromJSON Scope where
+  parseJSON = withText "Scope" scope
+
+
 scopeCollectionsText :: [Id Collection] -> Text
 scopeCollectionsText cols = T.unwords $ dataAccessText <$> cols
  where
   dataAccessText :: Id Collection -> Text
   dataAccessText col = "https://auth.globus.org/scopes/" <> col.unTagged <> "/data_access"
+
+
+scope :: (MonadFail m) => Text -> m Scope
+scope t =
+  case runParser parseScope "Scope" t of
+    Left e -> fail $ "Could not parse scope: " <> unpack t <> "\n" <> errorBundlePretty e
+    Right a -> pure a
 
 
 scopes :: (MonadFail m) => Text -> m Scopes
