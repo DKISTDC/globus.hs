@@ -42,7 +42,7 @@ sendJSON mgr req = do
     throwM $ Forbidden req (errorDetails body) body
 
   unless (status == status200) $ do
-    throwM $ ResponseBadStatus req status body
+    throwM $ ResponseBadStatus status req (errorDetails body) body
 
   case eitherDecode body of
     Left e -> throwM $ ResponseBadJSON req (show e) body

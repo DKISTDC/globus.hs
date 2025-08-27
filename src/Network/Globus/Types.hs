@@ -73,7 +73,7 @@ data GlobusError
   = InvalidURI String URI
   | Unauthorized Request ByteString
   | Forbidden Request ErrorDetails ByteString
-  | ResponseBadStatus Request Status ByteString
+  | ResponseBadStatus Status Request ErrorDetails ByteString
   | ResponseBadJSON Request String ByteString
   | MissingScope Scope (NonEmpty TokenItem)
   deriving (Show, Exception)
@@ -82,7 +82,7 @@ data GlobusError
 data ErrorDetails = ErrorDetails
   { message :: Text
   , code :: Text
-  , required_scopes :: [Scope]
+  , required_scopes :: Maybe [Scope]
   }
   deriving (Show, Generic, FromJSON)
 
