@@ -17,6 +17,7 @@ module Effectful.Globus
   , requireScopeToken
   ) where
 
+import Control.Monad.Catch (catch)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Tagged
 import Effectful
@@ -49,26 +50,32 @@ type instance DispatchOf Globus = 'Dynamic
 
 
 runGlobus
-  :: (IOE :> es)
+  :: (IOE :> es, Error GlobusError :> es)
   => GlobusClient
   -> Manager
   -> Eff (Globus : es) a
   -> Eff es a
 runGlobus g mgr = interpret $ \_ -> \case
   GetAccessTokens exc red -> do
-    fetchAccessTokens mgr g.clientId g.clientSecret red exc
+    runGlobusIO $ fetchAccessTokens mgr g.clientId g.clientSecret red exc
   GetUserInfo ti -> do
-    fetchUserInfo mgr ti
+    runGlobusIO $ fetchUserInfo mgr ti
   AuthUrl red scps state -> do
     pure $ authorizationUrl g.clientId red scps state
   GetSubmissionId access -> do
-    fetchSubmissionId mgr access
+    runGlobusIO $ fetchSubmissionId mgr access
   Transfer access request -> do
-    sendTransfer mgr access request
+    runGlobusIO $ sendTransfer mgr access request
   StatusTask access ti -> do
-    fetchTask mgr access ti
+    runGlobusIO $ fetchTask mgr access ti
   StatusTasks access tf -> do
-    fetchTasks mgr access tf
+    runGlobusIO $ fetchTasks mgr access tf
+ where
+  onGlobusErr :: (Error GlobusError :> es) => GlobusError -> Eff es a
+  onGlobusErr = throwError
+
+  runGlobusIO :: (IOE :> es, Error GlobusError :> es) => IO a -> Eff es a
+  runGlobusIO ma = catch (liftIO ma) onGlobusErr
 
 
 requireScopeToken :: (Error GlobusError :> es) => Scope -> NonEmpty TokenItem -> Eff es (Token a)
