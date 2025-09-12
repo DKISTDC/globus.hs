@@ -60,11 +60,11 @@ data TokenItem = TokenItem
   { scope :: Scopes
   , access_token :: Token Access
   , expires_in :: Int
-  , -- , resource_server :: Text -- "transfer.api.globus.org"
-    -- , tokenType :: Text -- "Bearer"
-    state :: State
-    -- , refresh_token :: Token Refresh
-    -- id_token :: Token Identity
+  , resource_server :: Text -- "transfer.api.globus.org"
+  , token_type :: Text -- "Bearer"
+  , state :: State
+  -- , refresh_token :: Token Refresh -- isn't returned!
+  -- id_token :: Token Identity
   }
   deriving (Generic, FromJSON, Eq, Show)
 
@@ -96,6 +96,7 @@ data Token'
   | ClientSecret
   | Exchange
   | Access
+  | Refresh
 
 
 dataLabelsToJSON :: (Generic a, GToJSON' Value Zero (Rep a)) => a -> Value
