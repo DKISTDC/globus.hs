@@ -3,6 +3,7 @@
 module Network.Globus.Auth where
 
 import Control.Monad.Catch (MonadCatch, MonadThrow)
+import Control.Monad.IO.Class (liftIO)
 import Data.Aeson
 import Data.Aeson.Types
 import Data.Function ((&))
@@ -13,14 +14,19 @@ import Data.Tagged
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Text.Encoding (encodeUtf8)
+import Data.Text.Lazy qualified as TL
+import Data.Text.Lazy.Encoding qualified as TL
 import Effectful (MonadIO)
 import GHC.Generics (Generic)
 import Network.Globus.Request as Request
 import Network.Globus.Scope hiding (Parser)
 import Network.Globus.Types
-import Network.HTTP.Client (Manager, applyBasicAuth)
+import Network.HTTP.Client (Manager, RequestBody (..), applyBasicAuth)
 import Network.HTTP.Types (Header, methodPost)
 import Network.URI.Static (uri)
+
+import Network.HTTP.Client qualified as HTTP
+import Network.HTTP.Client.TLS qualified as HTTP
 
 
 -- | The end user must visit this url
@@ -41,15 +47,33 @@ fetchAccessTokens mgr (Tagged cid) (Tagged sec) red (Tagged code) = do
   TokenResponse toks <- sendJSON mgr (req & applyBasicAuth (encodeUtf8 cid) (encodeUtf8 sec))
   pure toks
  where
-  tokenEndpoint :: Uri Tokens
-  tokenEndpoint = Tagged [uri|https://auth.globus.org/v2/oauth2/token|]
-
   tokenUri :: Uri Tokens
   tokenUri =
     tokenEndpoint
       & param "grant_type" "authorization_code"
       & param "code" code
       & redirectUri red
+
+  tokenEndpoint :: Uri Tokens
+  tokenEndpoint = Tagged [uri|https://auth.globus.org/v2/oauth2/token|]
+
+
+-- https://datatracker.ietf.org/doc/html/rfc6749#section-4.4
+fetchClientAuth :: (MonadIO m, MonadThrow m, MonadCatch m) => Manager -> Token ClientId -> Token ClientSecret -> m TokenClient
+fetchClientAuth mgr (Tagged cid) (Tagged sec) = do
+  -- grant_type=client_credentials&scope=openid+email+profile+urn:globus:auth:scope:transfer.api.globus.org:all&
+  let body =
+        [ "grant_type=client_credentials"
+        , "scope=" <> transferAllPrefix
+        ]
+          & Text.intercalate "&"
+  let headers =
+        [("Content-Type", "application/x-www-form-urlencoded")]
+  req <- Request.request methodPost tokenEndpoint headers (RequestBodyLBS $ TL.encodeUtf8 $ TL.fromStrict body)
+  sendJSON mgr (req & applyBasicAuth (encodeUtf8 cid) (encodeUtf8 sec))
+ where
+  tokenEndpoint :: Uri Tokens
+  tokenEndpoint = Tagged [uri|https://auth.globus.org/v2/oauth2/token|]
 
 
 redirectUri :: Uri Redirect -> Uri a -> Uri a

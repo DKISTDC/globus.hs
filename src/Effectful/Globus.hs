@@ -40,6 +40,7 @@ data Globus :: Effect where
   AuthUrl :: Uri Redirect -> NonEmpty Scope -> State -> Globus m (Uri Authorization)
   GetUserInfo :: Token OpenId -> Globus m UserInfoResponse
   GetAccessTokens :: Token Exchange -> Uri Redirect -> Globus m (NonEmpty TokenItem)
+  -- ClientAuth :: Globus m TokenItem
   GetSubmissionId :: Token Access -> Globus m (Id Submission)
   Transfer :: Token Access -> TransferRequest -> Globus m TransferResponse
   StatusTask :: Token Access -> Id Task -> Globus m Task
@@ -71,6 +72,9 @@ runGlobus g mgr = interpret $ \_ -> \case
   StatusTasks access tf -> do
     runGlobusIO $ fetchTasks mgr access tf
  where
+  -- ClientAuth -> do
+  --   runGlobusIO $ fetchTasks mgr access tf
+
   onGlobusErr :: (Error GlobusError :> es) => GlobusError -> Eff es a
   onGlobusErr = throwError
 

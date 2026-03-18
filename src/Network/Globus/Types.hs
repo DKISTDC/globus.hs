@@ -69,6 +69,16 @@ data TokenItem = TokenItem
   deriving (Generic, FromJSON, Eq, Show)
 
 
+data TokenClient = TokenClient
+  { scope :: Scopes
+  , access_token :: Token Access
+  , expires_in :: Int
+  , resource_server :: Text -- "transfer.api.globus.org"
+  , token_type :: Text -- "Bearer"
+  }
+  deriving (Generic, FromJSON, Eq, Show)
+
+
 data GlobusError
   = InvalidURI String URI
   | Unauthorized Request ByteString
