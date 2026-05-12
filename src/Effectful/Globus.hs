@@ -15,6 +15,7 @@ module Effectful.Globus
   , module Network.Globus.Types
   , module Network.Globus.Scope
   , requireScopeToken
+  , requireScopeTokenItem
   ) where
 
 import Control.Monad.Catch (catch)
@@ -40,7 +41,7 @@ data Globus :: Effect where
   AuthUrl :: Uri Redirect -> NonEmpty Scope -> State -> Globus m (Uri Authorization)
   GetUserInfo :: Token OpenId -> Globus m UserInfoResponse
   GetAccessTokens :: Token Exchange -> Uri Redirect -> Globus m (NonEmpty TokenItem)
-  -- ClientAuth :: Globus m TokenItem
+  GetClientAuth :: Globus m TokenClient
   GetSubmissionId :: Token Access -> Globus m (Id Submission)
   Transfer :: Token Access -> TransferRequest -> Globus m TransferResponse
   StatusTask :: Token Access -> Id Task -> Globus m Task
@@ -57,6 +58,8 @@ runGlobus
   -> Eff (Globus : es) a
   -> Eff es a
 runGlobus g mgr = interpret $ \_ -> \case
+  GetClientAuth -> do
+    runGlobusIO $ fetchClientAuth mgr g.clientId g.clientSecret
   GetAccessTokens exc red -> do
     runGlobusIO $ fetchAccessTokens mgr g.clientId g.clientSecret red exc
   GetUserInfo ti -> do
@@ -72,9 +75,6 @@ runGlobus g mgr = interpret $ \_ -> \case
   StatusTasks access tf -> do
     runGlobusIO $ fetchTasks mgr access tf
  where
-  -- ClientAuth -> do
-  --   runGlobusIO $ fetchTasks mgr access tf
-
   onGlobusErr :: (Error GlobusError :> es) => GlobusError -> Eff es a
   onGlobusErr = throwError
 
@@ -82,7 +82,13 @@ runGlobus g mgr = interpret $ \_ -> \case
   runGlobusIO ma = catch (liftIO ma) onGlobusErr
 
 
+requireScopeTokenItem :: (Error GlobusError :> es) => Scope -> NonEmpty TokenItem -> Eff es TokenItem
+requireScopeTokenItem s tis = do
+  maybe (throwError $ MissingScope s tis) pure $ scopeToken s tis
+
+
 requireScopeToken :: (Error GlobusError :> es) => Scope -> NonEmpty TokenItem -> Eff es (Token a)
 requireScopeToken s tis = do
-  Tagged t <- maybe (throwError $ MissingScope s tis) pure $ scopeToken s tis
+  item <- requireScopeTokenItem s tis
+  let Tagged t = item.access_token
   pure $ Tagged t

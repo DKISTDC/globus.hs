@@ -3,7 +3,6 @@
 module Network.Globus.Auth where
 
 import Control.Monad.Catch (MonadCatch, MonadThrow)
-import Control.Monad.IO.Class (liftIO)
 import Data.Aeson
 import Data.Aeson.Types
 import Data.Function ((&))
@@ -24,9 +23,6 @@ import Network.Globus.Types
 import Network.HTTP.Client (Manager, RequestBody (..), applyBasicAuth)
 import Network.HTTP.Types (Header, methodPost)
 import Network.URI.Static (uri)
-
-import Network.HTTP.Client qualified as HTTP
-import Network.HTTP.Client.TLS qualified as HTTP
 
 
 -- | The end user must visit this url
@@ -66,10 +62,9 @@ fetchClientAuth mgr (Tagged cid) (Tagged sec) = do
         [ "grant_type=client_credentials"
         , "scope=" <> transferAllPrefix
         ]
-          & Text.intercalate "&"
   let headers =
         [("Content-Type", "application/x-www-form-urlencoded")]
-  req <- Request.request methodPost tokenEndpoint headers (RequestBodyLBS $ TL.encodeUtf8 $ TL.fromStrict body)
+  req <- Request.request methodPost tokenEndpoint headers (RequestBodyLBS $ TL.encodeUtf8 $ TL.fromStrict $ Text.intercalate "&" body)
   sendJSON mgr (req & applyBasicAuth (encodeUtf8 cid) (encodeUtf8 sec))
  where
   tokenEndpoint :: Uri Tokens
@@ -92,10 +87,9 @@ instance FromJSON TokenResponse where
     pure $ TokenResponse $ token :| other
 
 
-scopeToken :: Scope -> NonEmpty TokenItem -> Maybe (Token Access)
+scopeToken :: Scope -> NonEmpty TokenItem -> Maybe TokenItem
 scopeToken s ts = do
-  item <- L.find (\i -> hasScope i.scope) $ NE.toList ts
-  pure item.access_token
+  L.find (\i -> hasScope i.scope) $ NE.toList ts
  where
   hasScope (Scopes ss) = s `elem` ss
 
@@ -143,7 +137,7 @@ data UserInfo = UserInfo
 
 
 newtype UserEmail = UserEmail Text
-  deriving newtype (FromJSON, Show, Eq)
+  deriving newtype (ToJSON, FromJSON, Show, Eq)
 
 
 data UserProfile = UserProfile
